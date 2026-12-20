@@ -146,8 +146,20 @@ paths:
       operationId: listMedia
       summary: List the user's items
       description: |
-        Returns one page of the user's items, newest first. Filters by status
-        only. Unknown query parameters are ignored.
+        Returns one page of the user's items. Filters by status only. Unknown
+        query parameters are ignored.
+
+        Default order: newest first.
+
+        Rating order (`sort=rating`):
+        - by rating in the `order` direction; items without a rating come
+          last in both directions;
+        - then by title A to Z, ignoring letter case (in both directions);
+          case folding covers ASCII letters only;
+        - then newest first, then by id, highest first.
+
+        The order changes only the sequence of items, not the set of items or
+        the totals.
       security:
         - sessionCookie: []
       parameters:
@@ -170,6 +182,24 @@ paths:
             minimum: 1
             maximum: 100
             default: 20
+        - name: sort
+          in: query
+          description: |
+            The order of the list. Omit it for the default order, newest
+            first. `rating` orders by rating, see the operation description.
+          schema:
+            type: string
+            enum: [rating]
+        - name: order
+          in: query
+          description: |
+            The rating direction: `desc` is 5 to 1, `asc` is 1 to 5. Used
+            only with `sort=rating`; ignored otherwise, but an invalid value
+            is still rejected with 400.
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
       responses:
         "200":
           description: One page of items.

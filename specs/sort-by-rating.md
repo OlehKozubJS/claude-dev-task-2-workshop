@@ -17,6 +17,7 @@ A user wants to see their best (or worst) rated items first. The list endpoint g
 - Items without a rating come last, in both directions.
 - Items with the same rating, and the items without a rating, are ordered by title A → Z, ignoring letter case ("dune" and "Dune" sit together; "abc" comes before "Zelda"). The title order is A → Z in both rating directions.
 - Items with the same rating and the same title are ordered newest first.
+- Items with the same rating, title and creation time are ordered by id, highest first.
 - The order is total: every item has one fixed position, so paging through the list shows each item exactly once.
 
 ### With the rest of the list
@@ -45,8 +46,8 @@ A user wants to see their best (or worst) rated items first. The list endpoint g
 - Filtering by type: a separate roadmap task.
 - Filtering by rating: "rated only" or a rating range.
 
-## Open questions
+## Decisions
 
-- Query parameter names and values: not chosen yet. The plan proposes them.
-- A direction sent without asking for the rating order (only the default order applies): ignore it, or answer 400?
-- Titles in non-Latin scripts, for example Cyrillic: if the database cannot compare them ignoring letter case, is a case-sensitive order acceptable for them?
+- Query parameters: `sort=rating` asks for the rating order; `order=desc` (highest first, the default) or `order=asc` (lowest first) sets the direction.
+- A valid `order` sent without `sort=rating` is ignored, and the default order applies. An invalid `order` answers 400 even without `sort`.
+- Titles are compared with SQLite `COLLATE NOCASE`, which ignores letter case for ASCII letters only. Titles in other scripts, for example Cyrillic, are ordered case-sensitively; this is accepted.

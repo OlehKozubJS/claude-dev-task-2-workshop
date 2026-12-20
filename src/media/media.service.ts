@@ -4,6 +4,7 @@ import { prisma } from "../db/prisma.ts";
 import { applyCompletionRule } from "./completion-rule.ts";
 import type {
   CreateMediaInput,
+  ListMediaQuery,
   MediaStatusValue,
   UpdateMediaInput,
 } from "./media.schema.ts";
@@ -29,6 +30,8 @@ type ListParams = {
   status?: MediaStatusValue;
   page: number;
   perPage: number;
+  sort?: ListMediaQuery["sort"];
+  order: ListMediaQuery["order"];
 };
 
 type MediaPage = {
@@ -41,17 +44,20 @@ type MediaPage = {
 
 export async function list(
   userId: number,
-  { status, page, perPage }: ListParams,
+  { status, page, perPage, sort, order }: ListParams,
 ): Promise<MediaPage> {
   const where = { userId, status };
+  const skip = (page - 1) * perPage;
   const [items, totalItems] = await Promise.all([
-    prisma.mediaItem.findMany({
-      where,
-      select: mediaSelect,
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      skip: (page - 1) * perPage,
-      take: perPage,
-    }),
+    sort === "rating"
+      ? listByRating(userId, status, order, skip, perPage)
+      : prisma.mediaItem.findMany({
+          where,
+          select: mediaSelect,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip,
+          take: perPage,
+        }),
     prisma.mediaItem.count({ where }),
   ]);
   return {
@@ -61,6 +67,33 @@ export async function list(
     totalItems,
     totalPages: Math.ceil(totalItems / perPage),
   };
+}
+
+// Prisma's orderBy cannot compare titles ignoring letter case, so the page's
+// ids come from raw SQL. COLLATE NOCASE folds ASCII letters only.
+async function listByRating(
+  userId: number,
+  status: MediaStatusValue | undefined,
+  order: ListMediaQuery["order"],
+  skip: number,
+  take: number,
+): Promise<MediaItem[]> {
+  const statusFilter =
+    status === undefined ? Prisma.empty : Prisma.sql`AND "status" = ${status}`;
+  const direction = Prisma.raw(order === "asc" ? "ASC" : "DESC");
+  const rows = await prisma.$queryRaw<{ id: number }[]>`
+    SELECT "id" FROM "MediaItem"
+    WHERE "userId" = ${userId} ${statusFilter}
+    ORDER BY "rating" IS NULL, "rating" ${direction},
+      "title" COLLATE NOCASE ASC, "createdAt" DESC, "id" DESC
+    LIMIT ${take} OFFSET ${skip}`;
+  const ids = rows.map((row) => Number(row.id));
+  const items = await prisma.mediaItem.findMany({
+    where: { userId, id: { in: ids } },
+    select: mediaSelect,
+  });
+  const byId = new Map(items.map((item) => [item.id, item]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 export async function getById(userId: number, id: number): Promise<MediaItem> {

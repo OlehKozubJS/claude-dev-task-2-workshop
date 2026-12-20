@@ -44,8 +44,9 @@ A personal media list. A user keeps track of books, movies, series and games the
 
 ### List
 
-- Sorted by creation time, newest first.
-- Filter by status only. Filters by type, search and custom sorting are not needed now.
+- Default order: by creation time, newest first.
+- Rating order, on request: by rating, highest first or lowest first (highest first by default). Items without a rating come last in both directions. Ties are ordered by title A → Z ignoring letter case (ASCII letters only), then newest first.
+- Filter by status only. Filters by type, search and other sorting are not needed now.
 - `page` starts at 1. `perPage` is 1 to 100, default 20.
 - Unknown query parameters are ignored. Unknown fields in a request body are rejected with 400.
 

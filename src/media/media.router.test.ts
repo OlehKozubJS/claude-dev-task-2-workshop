@@ -161,6 +161,185 @@ describe("GET /media", () => {
   });
 });
 
+describe("GET /media sorted by rating", () => {
+  type Page = {
+    items: { id: number; title: string }[];
+    totalItems: number;
+    totalPages: number;
+  };
+
+  async function addItem(
+    title: string,
+    rating?: number,
+    status = rating === undefined ? "planned" : "completed",
+    type = "book",
+  ): Promise<number> {
+    const res = await agent
+      .post("/media")
+      .send({ title, type, status, rating });
+    return (res.body as { id: number }).id;
+  }
+
+  async function getPage(query: string): Promise<Page> {
+    const res = await agent.get(`/media?${query}`);
+    expect(res.status).toBe(200);
+    return res.body as Page;
+  }
+
+  async function getTitles(query: string): Promise<string[]> {
+    const page = await getPage(query);
+    return page.items.map((item) => item.title);
+  }
+
+  beforeEach(async () => {
+    await addItem("Low", 1);
+    await addItem("Unrated");
+    await addItem("High", 5);
+    await addItem("Middle", 3);
+  });
+
+  it("orders the highest rating first by default, unrated last", async () => {
+    expect(await getTitles("sort=rating")).toEqual([
+      "High",
+      "Middle",
+      "Low",
+      "Unrated",
+    ]);
+  });
+
+  it("orders the highest rating first with order=desc", async () => {
+    expect(await getTitles("sort=rating&order=desc")).toEqual([
+      "High",
+      "Middle",
+      "Low",
+      "Unrated",
+    ]);
+  });
+
+  it("orders the lowest rating first with order=asc, unrated last", async () => {
+    expect(await getTitles("sort=rating&order=asc")).toEqual([
+      "Low",
+      "Middle",
+      "High",
+      "Unrated",
+    ]);
+  });
+
+  it("orders equal ratings by title ignoring case, then newest first", async () => {
+    await prisma.mediaItem.deleteMany();
+    await addItem("Zelda", 4);
+    const olderDune = await addItem("dune", 4);
+    await addItem("abc", 4);
+    const newerDune = await addItem("Dune", 4);
+
+    for (const order of ["asc", "desc"]) {
+      const page = await getPage(`sort=rating&order=${order}`);
+
+      expect(page.items).toMatchObject([
+        { title: "abc" },
+        { id: newerDune, title: "Dune" },
+        { id: olderDune, title: "dune" },
+        { title: "Zelda" },
+      ]);
+    }
+  });
+
+  it("orders the same title and rating newest first across types", async () => {
+    await prisma.mediaItem.deleteMany();
+    const book = await addItem("Dune", 5, "completed", "book");
+    const movie = await addItem("Dune", 5, "completed", "movie");
+
+    const page = await getPage("sort=rating");
+
+    expect(page.items.map((item) => item.id)).toEqual([movie, book]);
+  });
+
+  it("orders unrated items by title", async () => {
+    await addItem("Arrival", undefined, "in_progress");
+    await addItem("Completed without rating", undefined, "completed");
+
+    expect(await getTitles("sort=rating&order=asc")).toEqual([
+      "Low",
+      "Middle",
+      "High",
+      "Arrival",
+      "Completed without rating",
+      "Unrated",
+    ]);
+  });
+
+  it("orders by title when the status filter leaves no ratings", async () => {
+    await addItem("Arrival");
+
+    const page = await getPage("status=planned&sort=rating");
+
+    expect(page).toMatchObject({
+      items: [{ title: "Arrival" }, { title: "Unrated" }],
+      totalItems: 2,
+    });
+  });
+
+  it("moves an item to the unrated part when it leaves completed", async () => {
+    const before = await getPage("sort=rating");
+    await agent
+      .patch(`/media/${before.items[0]?.id}`)
+      .send({ status: "planned" });
+
+    expect(await getTitles("sort=rating")).toEqual([
+      "Middle",
+      "Low",
+      "High",
+      "Unrated",
+    ]);
+  });
+
+  it("shows each item exactly once across pages, with the same totals", async () => {
+    const unsorted = await getPage("perPage=3");
+    const first = await getPage("sort=rating&perPage=3&page=1");
+    const second = await getPage("sort=rating&perPage=3&page=2");
+
+    expect([...first.items, ...second.items].map((item) => item.title)).toEqual(
+      ["High", "Middle", "Low", "Unrated"],
+    );
+    expect(first).toMatchObject({
+      totalItems: unsorted.totalItems,
+      totalPages: unsorted.totalPages,
+    });
+  });
+
+  it("ignores the direction without the rating order", async () => {
+    expect(await getTitles("order=asc")).toEqual([
+      "Middle",
+      "High",
+      "Unrated",
+      "Low",
+    ]);
+  });
+
+  it("ignores unknown query parameters", async () => {
+    expect(await getTitles("sort=rating&foo=bar")).toEqual([
+      "High",
+      "Middle",
+      "Low",
+      "Unrated",
+    ]);
+  });
+
+  it("rejects an invalid sort field", async () => {
+    const res = await agent.get("/media?sort=title");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty("errors.sort");
+  });
+
+  it("rejects an invalid direction", async () => {
+    const res = await agent.get("/media?sort=rating&order=up");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty("errors.order");
+  });
+});
+
 describe("another user's items", () => {
   beforeEach(async () => {
     const otherAgent = request.agent(app);
