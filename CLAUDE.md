@@ -6,6 +6,7 @@ REST API for a personal list of books, movies, series and games. Express 5, Zod 
 
 - `PRD.md`: product scope and business rules. Read it before you change what an endpoint accepts or returns, or when a requirement is unclear.
 - `ROADMAP.md`: planned tasks in priority order. Read it when you pick the next task or plan new work.
+- `specs/`: one spec per feature. Read the feature's spec before you plan, build or review that feature.
 
 ## Reuse before you write
 
