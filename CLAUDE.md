@@ -30,6 +30,7 @@ Run these after every code change:
 
 ## Traps
 
+- A change to what an endpoint accepts or returns updates `docs/openapi.yaml` in the same change. `src/docs/docs.router.test.ts` catches added or removed routes and changed 4xx statuses, not changed fields.
 - Every media query filters by `userId`. Another user's item answers 404, never 403.
 - Request bodies use `z.strictObject` (unknown field = 400). The list query uses `z.object` (unknown parameter ignored). Keep this split.
 - Relative imports end in `.ts`. Only erasable TypeScript syntax is allowed (`erasableSyntaxOnly`): no `enum`, no parameter properties.

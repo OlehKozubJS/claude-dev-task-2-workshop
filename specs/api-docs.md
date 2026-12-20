@@ -17,7 +17,8 @@ Clients call the API directly, for example with curl, and have no other referenc
 
 - Every endpoint under `/auth` and `/media` is described: method, path, path parameters, query parameters, request body, success response.
 - The description matches the behavior the code has today. Constraints follow the code: a limit the code does not enforce is absent (for example, no maximum password length).
-- Each endpoint lists exactly the 4xx statuses it can return.
+- Each endpoint lists exactly the 4xx statuses that the endpoint, its validation and its session check can return. A malformed JSON body (400) is listed only on endpoints that accept a body.
+- Body parsing errors that any endpoint can return, 413 (body too large) and 415 (unsupported encoding or charset), are described once, as shared responses.
 - All 400 responses share one schema: `{ message, errors? }`, where `errors` maps a field name to its messages, and the key `body` holds problems with the body as a whole.
 - 500 is described once, as a shared response.
 - Examples show these PRD rules:
@@ -42,6 +43,7 @@ Clients call the API directly, for example with curl, and have no other referenc
 - Another user's item is documented as 404, never 403.
 - A protected endpoint tried from the page without logging in answers 401, as documented.
 - In `production` over plain HTTP, the session cookie is `secure`, so the browser does not keep it and protected endpoints tried from the page answer 401. The description states this in a note; the page itself does nothing more about it.
+- The project or `node_modules` sits below a folder whose name starts with a dot (for example `~/.local/`): the page, its assets and the description still answer 200.
 - Any other path under `/docs/` (for example `/docs/foo`), other than the assets the page loads, answers the usual JSON 404, like any unknown path.
 - Where the code and `PRD.md` disagree, the description follows the code, and the mismatch is reported to the user.
 
