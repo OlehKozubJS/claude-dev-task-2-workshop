@@ -340,6 +340,132 @@ describe("GET /media sorted by rating", () => {
   });
 });
 
+describe("GET /media filtered by type", () => {
+  type Page = {
+    items: { title: string; type: string }[];
+    page: number;
+    perPage: number;
+    totalItems: number;
+    totalPages: number;
+  };
+
+  async function addItem(
+    title: string,
+    type: string,
+    status = "planned",
+    rating?: number,
+  ): Promise<void> {
+    const res = await agent
+      .post("/media")
+      .send({ title, type, status, rating });
+    expect(res.status).toBe(201);
+  }
+
+  async function getPage(query: string): Promise<Page> {
+    const res = await agent.get(`/media?${query}`);
+    expect(res.status).toBe(200);
+    return res.body as Page;
+  }
+
+  async function getTitles(query: string): Promise<string[]> {
+    const page = await getPage(query);
+    return page.items.map((item) => item.title);
+  }
+
+  beforeEach(async () => {
+    await addItem("Dune", "book", "completed", 4);
+    await addItem("Arrival", "movie");
+    await addItem("Foundation", "book");
+    await addItem("Dark", "series", "in_progress");
+    await addItem("Hades", "game", "completed", 5);
+    await addItem("The Martian", "book", "completed", 5);
+  });
+
+  it("returns only the items of each requested type", async () => {
+    expect(await getTitles("type=book")).toEqual([
+      "The Martian",
+      "Foundation",
+      "Dune",
+    ]);
+    expect(await getTitles("type=movie")).toEqual(["Arrival"]);
+    expect(await getTitles("type=series")).toEqual(["Dark"]);
+    expect(await getTitles("type=game")).toEqual(["Hades"]);
+  });
+
+  it("returns items of all types without the filter", async () => {
+    const page = await getPage("");
+
+    expect(page.totalItems).toBe(6);
+    expect(new Set(page.items.map((item) => item.type))).toEqual(
+      new Set(["book", "movie", "series", "game"]),
+    );
+  });
+
+  it("combines the type filter with the status filter", async () => {
+    expect(await getTitles("type=book&status=completed")).toEqual([
+      "The Martian",
+      "Dune",
+    ]);
+  });
+
+  it("combines the type filter with the rating order", async () => {
+    await addItem("Neuromancer", "book", "completed", 3);
+
+    expect(await getTitles("type=book&sort=rating")).toEqual([
+      "The Martian",
+      "Dune",
+      "Neuromancer",
+      "Foundation",
+    ]);
+    expect(await getTitles("type=book&sort=rating&order=asc")).toEqual([
+      "Neuromancer",
+      "Dune",
+      "The Martian",
+      "Foundation",
+    ]);
+  });
+
+  it("pages through the filtered items and counts only them", async () => {
+    const page = await getPage("type=book&page=2&perPage=2");
+
+    expect(page).toMatchObject({
+      items: [{ title: "Dune" }],
+      page: 2,
+      perPage: 2,
+      totalItems: 3,
+      totalPages: 2,
+    });
+  });
+
+  it("returns an empty page when no item matches", async () => {
+    const page = await getPage("type=game&status=planned");
+
+    expect(page).toMatchObject({ items: [], totalItems: 0, totalPages: 0 });
+  });
+
+  it("leaves out another user's items of the same type", async () => {
+    const otherAgent = request.agent(app);
+    await otherAgent
+      .post("/auth/register")
+      .send({ email: "other@example.com", password: "password123" });
+    await otherAgent.post("/media").send({ title: "Celeste", type: "game" });
+
+    expect(await getTitles("type=game")).toEqual(["Hades"]);
+  });
+
+  it.each([
+    ["an unknown type", "type=podcast"],
+    ["a type with uppercase letters", "type=Book"],
+    ["an empty type", "type="],
+    ["a repeated type", "type=book&type=movie"],
+  ])("rejects %s", async (_case, query) => {
+    const res = await agent.get(`/media?${query}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty("errors.type");
+  });
+});
+
 describe("another user's items", () => {
   beforeEach(async () => {
     const otherAgent = request.agent(app);

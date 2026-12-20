@@ -52,4 +52,8 @@ Each of these answers 400 with a field-level error for `type`:
 
 ## Open questions
 
-- A repeated `type` answers 400. Should a repeated `status`, `sort`, `order`, `page` or `perPage` answer 400 too? Today's answer for these is not yet checked.
+None.
+
+## Decisions
+
+- Repeated `status`, `sort`, `order`, `page` and `perPage`: out of scope, behaviour unchanged. Checked against the running server: each already answers 400 with a field-level error for that parameter, like a repeated `type`.

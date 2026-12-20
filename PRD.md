@@ -13,7 +13,7 @@ A personal media list. A user keeps track of books, movies, series and games the
 
 - Account: register (logs the user in), log in, log out, get the current user.
 - Media items: create, read one, update, delete.
-- List: the user's items, newest first, filtered by status, paginated.
+- List: the user's items, newest first, filtered by status and type, paginated.
 
 ## Business rules
 
@@ -46,7 +46,7 @@ A personal media list. A user keeps track of books, movies, series and games the
 
 - Default order: by creation time, newest first.
 - Rating order, on request: by rating, highest first or lowest first (highest first by default). Items without a rating come last in both directions. Ties are ordered by title A → Z ignoring letter case (ASCII letters only), then newest first.
-- Filter by status only. Filters by type, search and other sorting are not needed now.
+- Filter by status and by type, one value of each per request; both filters can be used together. Search and other sorting are not needed now.
 - `page` starts at 1. `perPage` is 1 to 100, default 20.
 - Unknown query parameters are ignored. Unknown fields in a request body are rejected with 400.
 

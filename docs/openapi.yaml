@@ -146,8 +146,9 @@ paths:
       operationId: listMedia
       summary: List the user's items
       description: |
-        Returns one page of the user's items. Filters by status only. Unknown
-        query parameters are ignored.
+        Returns one page of the user's items. Filters by status and by type;
+        both filters can be used together. Unknown query parameters are
+        ignored.
 
         Default order: newest first.
 
@@ -167,6 +168,14 @@ paths:
           in: query
           schema:
             $ref: "#/components/schemas/MediaStatus"
+        - name: type
+          in: query
+          description: |
+            Only items of this type. One type per request: an unknown value,
+            uppercase letters, an empty value or a repeated `type` answer 400.
+            The totals count only the matching items.
+          schema:
+            $ref: "#/components/schemas/MediaType"
         - name: page
           in: query
           description: The page number, from 1.

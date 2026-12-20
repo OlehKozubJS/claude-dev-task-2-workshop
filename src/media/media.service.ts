@@ -6,6 +6,7 @@ import type {
   CreateMediaInput,
   ListMediaQuery,
   MediaStatusValue,
+  MediaTypeValue,
   UpdateMediaInput,
 } from "./media.schema.ts";
 
@@ -28,6 +29,7 @@ export type MediaItem = Prisma.MediaItemGetPayload<{
 
 type ListParams = {
   status?: MediaStatusValue;
+  type?: MediaTypeValue;
   page: number;
   perPage: number;
   sort?: ListMediaQuery["sort"];
@@ -44,13 +46,13 @@ type MediaPage = {
 
 export async function list(
   userId: number,
-  { status, page, perPage, sort, order }: ListParams,
+  { status, type, page, perPage, sort, order }: ListParams,
 ): Promise<MediaPage> {
-  const where = { userId, status };
+  const where = { userId, status, type };
   const skip = (page - 1) * perPage;
   const [items, totalItems] = await Promise.all([
     sort === "rating"
-      ? listByRating(userId, status, order, skip, perPage)
+      ? listByRating(userId, status, type, order, skip, perPage)
       : prisma.mediaItem.findMany({
           where,
           select: mediaSelect,
@@ -74,16 +76,19 @@ export async function list(
 async function listByRating(
   userId: number,
   status: MediaStatusValue | undefined,
+  type: MediaTypeValue | undefined,
   order: ListMediaQuery["order"],
   skip: number,
   take: number,
 ): Promise<MediaItem[]> {
   const statusFilter =
     status === undefined ? Prisma.empty : Prisma.sql`AND "status" = ${status}`;
+  const typeFilter =
+    type === undefined ? Prisma.empty : Prisma.sql`AND "type" = ${type}`;
   const direction = Prisma.raw(order === "asc" ? "ASC" : "DESC");
   const rows = await prisma.$queryRaw<{ id: number }[]>`
     SELECT "id" FROM "MediaItem"
-    WHERE "userId" = ${userId} ${statusFilter}
+    WHERE "userId" = ${userId} ${statusFilter} ${typeFilter}
     ORDER BY "rating" IS NULL, "rating" ${direction},
       "title" COLLATE NOCASE ASC, "createdAt" DESC, "id" DESC
     LIMIT ${take} OFFSET ${skip}`;
